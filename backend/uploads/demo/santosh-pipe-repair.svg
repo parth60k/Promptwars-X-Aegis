@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+  <rect width="800" height="500" fill="#FAFAF9"/>
+  <rect x="24" y="24" width="752" height="452" rx="16" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="2"/>
+  <rect x="24" y="24" width="752" height="56" rx="16" fill="#C2410C"/>
+  <rect x="24" y="64" width="752" height="16" fill="#C2410C"/>
+  <text x="48" y="60" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#FFFFFF">
+    SIMULATED DEMO IMAGE — USTAAD PROTOTYPE
+  </text>
+  <text x="48" y="145" font-family="Arial, sans-serif" font-size="26" font-weight="bold" fill="#1C1917">
+    Bathroom Concealed Pipe Leakage Repair
+  </text>
+  <text x="48" y="190" font-family="Arial, sans-serif" font-size="18" fill="#57534E">
+    Trade: Plumber | Submitted by: Santosh Jadhav (Simulated)
+  </text>
+  <rect x="48" y="230" width="704" height="190" rx="12" fill="#F5F5F4" stroke="#E7E5E4" stroke-width="1"/>
+  <text x="400" y="318" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" fill="#57534E">
+    Placeholder project photo for prototype demonstration
+  </text>
+  <text x="400" y="348" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" fill="#78716C">
+    AI-suggested metadata is not proof; client confirmation is project-specific.
+  </text>
+</svg>

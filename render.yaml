@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: ustaad-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python seed.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_FAST_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_REASONING_MODEL
+        value: gemini-3.5-flash-lite
+      - key: DATABASE_URL
+        value: sqlite:///./ustaad.db
+      - key: UPLOAD_DIR
+        value: ./uploads
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: ADDITIONAL_CORS_ORIGINS
+        value: ""
+      - key: MAX_UPLOAD_MB
+        value: "8"
+      - key: VERIFICATION_TOKEN_TTL_HOURS
+        value: "48"

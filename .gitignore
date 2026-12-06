@@ -1,0 +1,31 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Uploads (keep .gitkeep and simulated demo images)
+backend/uploads/*
+!backend/uploads/.gitkeep
+!backend/uploads/demo/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+.vite/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

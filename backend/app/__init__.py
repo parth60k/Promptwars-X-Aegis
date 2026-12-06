@@ -1,0 +1,1 @@
+"""USTAAD backend application package."""

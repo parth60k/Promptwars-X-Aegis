@@ -1,0 +1,195 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-canvas: #f7f5ef;
+  --bg-surface: #fefdf9;
+  --bg-subtle: #f0ece1;
+  --bg-sand: #e6dec8;
+
+  --color-primary: #6f7534;
+  --color-primary-mid: #858b43;
+  --color-primary-dark: #565b26;
+  --color-primary-soft: #ecefe0;
+
+  --color-sage: #a9ad8c;
+  --color-sage-soft: #f1f2ea;
+
+  --color-ink: #262720;
+  --color-ink-soft: #43443b;
+  --color-muted: #6b6b61;
+  --color-border: #e7e3d9;
+  --color-border-strong: #d4cebe;
+
+  --color-confirmed: #266041;
+  --color-confirmed-surface: #ebf3ee;
+  --color-confirmed-border: #c2dbc9;
+
+  --color-warning: #8a5a28;
+  --color-warning-surface: #f8f1e3;
+  --color-warning-border: #e4d2b0;
+
+  --color-danger: #9b3a32;
+  --color-danger-surface: #fbece9;
+  --color-danger-border: #e8c2bc;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+
+  --shadow-card: 0 1px 2px rgba(38, 39, 32, 0.03),
+    0 10px 28px -14px rgba(38, 39, 32, 0.07);
+  --shadow-elevated: 0 2px 6px rgba(38, 39, 32, 0.04),
+    0 20px 42px -18px rgba(38, 39, 32, 0.11);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--color-ink);
+    font-family: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui,
+      -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--color-primary-mid);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .editorial-card {
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--color-border);
+    background-color: var(--bg-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .editorial-panel {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border);
+    background-color: rgba(240, 236, 225, 0.65);
+  }
+
+  .editorial-input {
+    min-height: 48px;
+    width: 100%;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(212, 206, 190, 0.9);
+    background-color: var(--bg-surface);
+    padding: 0.625rem 0.95rem;
+    color: var(--color-ink);
+    transition: border-color 150ms ease, box-shadow 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .editorial-input::placeholder {
+    color: rgba(107, 107, 97, 0.75);
+  }
+
+  .editorial-input:focus {
+    outline: none;
+    border-color: var(--color-primary-mid);
+    box-shadow: 0 0 0 3px rgba(133, 139, 67, 0.16);
+  }
+
+  .btn-olive {
+    display: inline-flex;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-md);
+    background-color: var(--color-primary);
+    padding: 0 1.25rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: #fefdf9;
+    transition: background-color 150ms ease, transform 150ms ease,
+      box-shadow 150ms ease;
+  }
+
+  .btn-olive:hover:not(:disabled) {
+    background-color: var(--color-primary-dark);
+  }
+
+  .btn-olive:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border-strong);
+    background-color: var(--bg-surface);
+    padding: 0 1.1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-ink);
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--bg-subtle);
+    border-color: #c5bea9;
+  }
+
+  .btn-secondary:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .editorial-kicker {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+}
+
+.touch-target {
+  min-height: 48px;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print,
+  .print-hide {
+    display: none !important;
+  }
+
+  .hunar-card-print-root {
+    max-width: 380px !important;
+    width: 100% !important;
+    margin: 8mm auto !important;
+    border: 1px solid #d4cebe !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
