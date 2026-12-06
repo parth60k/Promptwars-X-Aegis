@@ -3,13 +3,15 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import ValidationError
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
 from app.config import settings
 from app.database import get_db
 from app.dependencies import get_optional_bearer_token, get_required_bearer_token
-from app.models import Worker, utc_now
+from app.models import PortfolioProject, Worker, utc_now
+from app.routers._utils import clean_optional_text, dedupe_clean_skills, require_non_blank
 from app.schemas import (
     VoiceExtractRequest,
     VoiceExtractResponse,
@@ -28,37 +30,6 @@ from app.services.auth import (
 router = APIRouter(prefix="/workers", tags=["workers"])
 
 _ALLOWED_AUDIO_PREFIXES = ("audio/", "video/webm", "application/octet-stream")
-
-
-def _clean_skills(raw_skills: Optional[List[str]]) -> List[str]:
-    if not raw_skills:
-        return []
-    cleaned: List[str] = []
-    seen = set()
-    for item in raw_skills:
-        skill = item.strip()
-        key = skill.lower()
-        if not skill or key in seen:
-            continue
-        seen.add(key)
-        cleaned.append(skill)
-    return cleaned
-
-
-def _clean_optional_text(value: Optional[str]) -> Optional[str]:
-    if value is None:
-        return None
-    stripped = value.strip()
-    return stripped if stripped else None
-
-
-def _require_non_blank(value: Optional[str], field_name: str) -> str:
-    if value is None or not value.strip():
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Field '{field_name}' cannot be empty.",
-        )
-    return value.strip()
 
 
 def _generate_unique_public_id(db: Session) -> str:
@@ -81,23 +52,23 @@ def create_worker(
     db: Session = Depends(get_db),
 ) -> WorkerCreatedResponse:
     """Create a worker profile and return its one-time owner access token."""
-    name = _require_non_blank(payload.name, "name")
-    primary_trade = _require_non_blank(payload.primary_trade, "primary_trade").lower()
-    location = _require_non_blank(payload.location, "location")
+    name = require_non_blank(payload.name, "name")
+    primary_trade = require_non_blank(payload.primary_trade, "primary_trade").lower()
+    location = require_non_blank(payload.location, "location")
 
     raw_owner_token, owner_token_hash = generate_capability_token()
 
     worker = Worker(
         public_id=_generate_unique_public_id(db),
         name=name,
-        phone=_clean_optional_text(payload.phone),
+        phone=clean_optional_text(payload.phone),
         show_phone_publicly=bool(payload.show_phone_publicly),
         primary_trade=primary_trade,
-        skills=_clean_skills(payload.skills),
+        skills=dedupe_clean_skills(payload.skills),
         experience_years=payload.experience_years,
         location=location,
         daily_rate_inr=payload.daily_rate_inr,
-        bio=_clean_optional_text(payload.bio),
+        bio=clean_optional_text(payload.bio),
         preferred_language=payload.preferred_language,
         owner_token_hash=owner_token_hash,
         is_demo=False,
@@ -154,11 +125,12 @@ async def voice_extract(request: Request) -> VoiceExtractResponse:
         has_audio = bool(audio_bytes and len(audio_bytes) > 0)
         if not has_transcript and not has_audio:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=422,
                 detail="Provide a spoken transcript or audio recording.",
             )
 
-        return extract_worker_draft(
+        return await run_in_threadpool(
+            extract_worker_draft,
             transcript=transcript_text,
             preferred_language=preferred_language,
             audio_bytes=audio_bytes if has_audio else None,
@@ -169,7 +141,7 @@ async def voice_extract(request: Request) -> VoiceExtractResponse:
         raw_json = await request.json()
     except Exception:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail="Invalid JSON payload.",
         )
 
@@ -177,11 +149,12 @@ async def voice_extract(request: Request) -> VoiceExtractResponse:
         parsed = VoiceExtractRequest.model_validate(raw_json)
     except ValidationError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail=exc.errors(),
         )
 
-    return extract_worker_draft(
+    return await run_in_threadpool(
+        extract_worker_draft,
         transcript=parsed.transcript,
         preferred_language=parsed.preferred_language,
     )
@@ -195,7 +168,17 @@ def get_worker(
 ) -> WorkerOwnerResponse:
     """Get worker profile; includes owner-only fields only when authorized."""
     normalized_id = public_id.strip().upper()
-    worker = db.scalar(select(Worker).where(Worker.public_id == normalized_id))
+    load_options = [selectinload(Worker.projects)]
+    if optional_token:
+        load_options.extend(
+            [
+                selectinload(Worker.projects).selectinload(PortfolioProject.verification_request),
+                selectinload(Worker.projects).selectinload(PortfolioProject.verification_events),
+            ]
+        )
+    worker = db.scalar(
+        select(Worker).options(*load_options).where(Worker.public_id == normalized_id)
+    )
     if worker is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -225,25 +208,25 @@ def update_worker(
     fields_set = payload.model_fields_set
 
     if "name" in fields_set:
-        worker.name = _require_non_blank(payload.name, "name")
+        worker.name = require_non_blank(payload.name, "name")
     if "primary_trade" in fields_set:
-        worker.primary_trade = _require_non_blank(
+        worker.primary_trade = require_non_blank(
             payload.primary_trade, "primary_trade"
         ).lower()
     if "location" in fields_set:
-        worker.location = _require_non_blank(payload.location, "location")
+        worker.location = require_non_blank(payload.location, "location")
     if "phone" in fields_set:
-        worker.phone = _clean_optional_text(payload.phone)
+        worker.phone = clean_optional_text(payload.phone)
     if "show_phone_publicly" in fields_set and payload.show_phone_publicly is not None:
         worker.show_phone_publicly = payload.show_phone_publicly
     if "skills" in fields_set:
-        worker.skills = _clean_skills(payload.skills)
+        worker.skills = dedupe_clean_skills(payload.skills)
     if "experience_years" in fields_set:
         worker.experience_years = payload.experience_years
     if "daily_rate_inr" in fields_set:
         worker.daily_rate_inr = payload.daily_rate_inr
     if "bio" in fields_set:
-        worker.bio = _clean_optional_text(payload.bio)
+        worker.bio = clean_optional_text(payload.bio)
     if "preferred_language" in fields_set and payload.preferred_language is not None:
         worker.preferred_language = payload.preferred_language
 

@@ -240,6 +240,9 @@ def check_worker_eligibility(
     worker: Worker,
     projects: Sequence[PortfolioProject],
     requirement: ParsedRequirement,
+    *,
+    req_trade: Optional[str] = None,
+    req_terms: Optional[Tuple[List[str], Set[str]]] = None,
 ) -> Tuple[bool, str]:
     """Determine if a worker has a usable public profile and genuine relevance."""
     if (
@@ -253,16 +256,18 @@ def check_worker_eligibility(
     if tier == "different_region":
         return (False, "outside_requested_location")
 
-    req_trade = normalize_trade(requirement.trade)
+    resolved_trade = req_trade if req_trade is not None else normalize_trade(requirement.trade)
     worker_trade = normalize_trade(worker.primary_trade)
-    req_phrases, req_tokens = _collect_requirement_terms(requirement)
+    req_phrases, req_tokens = (
+        req_terms if req_terms is not None else _collect_requirement_terms(requirement)
+    )
 
     matched_skills = _match_worker_skills(worker.skills or [], req_phrases, req_tokens)
     public_projs = _public_projects(projects)
 
     # Check if any public project demonstrates requested trade or skills
     project_trade_hit = bool(
-        req_trade and any(normalize_trade(p.trade_tag) == req_trade for p in public_projs)
+        resolved_trade and any(normalize_trade(p.trade_tag) == resolved_trade for p in public_projs)
     )
     project_domain_hit = False
     for proj in public_projs:
@@ -275,8 +280,8 @@ def check_worker_eligibility(
             project_domain_hit = True
             break
 
-    if req_trade:
-        if worker_trade == req_trade:
+    if resolved_trade:
+        if worker_trade == resolved_trade:
             return (True, "trade_match")
         if matched_skills and project_trade_hit:
             return (True, "cross_trade_evidence_match")
@@ -297,14 +302,19 @@ def check_worker_eligibility(
 def score_trade_and_skills(
     worker: Worker,
     requirement: ParsedRequirement,
+    *,
+    req_trade: Optional[str] = None,
+    req_terms: Optional[Tuple[List[str], Set[str]]] = None,
 ) -> Tuple[float, List[str], Optional[str]]:
     """Score primary trade alignment and skill relevance (0..100)."""
-    req_trade = normalize_trade(requirement.trade)
+    resolved_trade = req_trade if req_trade is not None else normalize_trade(requirement.trade)
     worker_trade = normalize_trade(worker.primary_trade)
-    req_phrases, req_tokens = _collect_requirement_terms(requirement)
+    req_phrases, req_tokens = (
+        req_terms if req_terms is not None else _collect_requirement_terms(requirement)
+    )
     matched_skills = _match_worker_skills(worker.skills or [], req_phrases, req_tokens)
 
-    trade_matches = bool(req_trade and worker_trade == req_trade)
+    trade_matches = bool(resolved_trade and worker_trade == resolved_trade)
     base_trade = 65.0 if trade_matches else 0.0
 
     skill_points = 0.0
@@ -321,20 +331,20 @@ def score_trade_and_skills(
         skill_points = 15.0
 
     # If requirement didn't specify trade but worker skills/bio matched problem tokens
-    if not req_trade and matched_skills:
+    if not resolved_trade and matched_skills:
         base_trade = 55.0
         total = min(100.0, base_trade + skill_points)
-    elif not req_trade and _extract_domain_tokens(worker.bio) & req_tokens:
+    elif not resolved_trade and _extract_domain_tokens(worker.bio) & req_tokens:
         total = 55.0
     else:
         total = min(100.0, base_trade + skill_points)
 
     reasons_parts: List[str] = []
-    if trade_matches and req_trade:
-        reasons_parts.append(f"Primary trade matches {req_trade}")
+    if trade_matches and resolved_trade:
+        reasons_parts.append(f"Primary trade matches {resolved_trade}")
     if matched_skills:
         reasons_parts.append(f"lists relevant skills ({', '.join(matched_skills)})")
-    elif not req_trade and reasons_parts == []:
+    elif not resolved_trade and reasons_parts == []:
         reasons_parts.append(f"Profile work summary aligns with the requested {worker.primary_trade} problem")
 
     reason = f"{reasons_parts[0]}; {reasons_parts[1]}." if len(reasons_parts) == 2 else (
@@ -346,14 +356,19 @@ def score_trade_and_skills(
 def score_project_evidence(
     projects: Sequence[PortfolioProject],
     requirement: ParsedRequirement,
+    *,
+    req_trade: Optional[str] = None,
+    req_terms: Optional[Tuple[List[str], Set[str]]] = None,
 ) -> Tuple[float, List[MatchedProjectEvidence], List[str]]:
     """Score portfolio work relevance using public project titles, skills, and descriptions."""
     public_projs = _public_projects(projects)
     if not public_projs:
         return (0.0, [], [])
 
-    req_trade = normalize_trade(requirement.trade)
-    req_phrases, req_tokens = _collect_requirement_terms(requirement)
+    resolved_trade = req_trade if req_trade is not None else normalize_trade(requirement.trade)
+    req_phrases, req_tokens = (
+        req_terms if req_terms is not None else _collect_requirement_terms(requirement)
+    )
 
     relevant: List[Tuple[int, PortfolioProject, List[str]]] = []
     confirmed_relevant_count = 0
@@ -362,7 +377,7 @@ def score_project_evidence(
 
     for proj in public_projs:
         proj_trade = normalize_trade(proj.trade_tag)
-        is_trade_aligned = bool(req_trade and proj_trade == req_trade)
+        is_trade_aligned = bool(resolved_trade and proj_trade == resolved_trade)
         if is_trade_aligned:
             trade_aligned_count += 1
 
@@ -517,6 +532,8 @@ def match_workers(
     """Filter, deterministically rank, and explain eligible workers from stored DB facts."""
     w = (weights or MatchingWeights()).normalized()
     location_considered = bool(_normalize_locality(requirement.location))
+    precomputed_trade = normalize_trade(requirement.trade)
+    precomputed_terms = _collect_requirement_terms(requirement)
 
     workers = list(
         db.scalars(
@@ -530,13 +547,27 @@ def match_workers(
 
     for worker in workers:
         public_projs = _public_projects(worker.projects or [])
-        eligible, _ = check_worker_eligibility(worker, public_projs, requirement)
+        eligible, _ = check_worker_eligibility(
+            worker,
+            public_projs,
+            requirement,
+            req_trade=precomputed_trade,
+            req_terms=precomputed_terms,
+        )
         if not eligible:
             continue
 
-        s_trade, matched_skills, trade_reason = score_trade_and_skills(worker, requirement)
+        s_trade, matched_skills, trade_reason = score_trade_and_skills(
+            worker,
+            requirement,
+            req_trade=precomputed_trade,
+            req_terms=precomputed_terms,
+        )
         s_evidence, relevant_projects, evidence_reasons = score_project_evidence(
-            public_projs, requirement
+            public_projs,
+            requirement,
+            req_trade=precomputed_trade,
+            req_terms=precomputed_terms,
         )
         s_location, location_reason, loc_considered = score_location_proximity(
             worker.location, requirement.location

@@ -1,16 +1,8 @@
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { AlertCircle, Plus, X } from "lucide-react";
+import { COMMON_TRADES } from "../lib/constants";
 import { useLanguage } from "../lib/i18n";
 import type { SupportedLanguage, WorkerCreateRequest } from "../types/api";
-
-const COMMON_TRADES = [
-  "electrician",
-  "plumber",
-  "painter",
-  "carpenter",
-  "mason",
-  "welder",
-];
 
 export type ExtractionSource = "ai" | "fallback" | "manual";
 

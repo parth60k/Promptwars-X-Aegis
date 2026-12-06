@@ -4,7 +4,7 @@ from typing import Optional
 
 from fastapi import HTTPException, status
 from sqlalchemy import delete, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
 from app.models import (
@@ -76,7 +76,11 @@ def get_verification_context(db: Session, raw_token: str) -> VerificationContext
 
     token_hash = hash_token(cleaned)
     ver_req = db.scalar(
-        select(VerificationRequest).where(VerificationRequest.token_hash == token_hash)
+        select(VerificationRequest)
+        .options(
+            joinedload(VerificationRequest.project).joinedload(PortfolioProject.worker)
+        )
+        .where(VerificationRequest.token_hash == token_hash)
     )
     if ver_req is None or not hmac.compare_digest(ver_req.token_hash, token_hash):
         raise HTTPException(
@@ -150,7 +154,11 @@ def consume_verification_token(
 
     token_hash = hash_token(cleaned)
     ver_req = db.scalar(
-        select(VerificationRequest).where(VerificationRequest.token_hash == token_hash)
+        select(VerificationRequest)
+        .options(
+            joinedload(VerificationRequest.project).joinedload(PortfolioProject.worker)
+        )
+        .where(VerificationRequest.token_hash == token_hash)
     )
     if ver_req is None or not hmac.compare_digest(ver_req.token_hash, token_hash):
         raise HTTPException(

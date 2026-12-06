@@ -6,11 +6,11 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.schemas import VoiceExtractResponse, WorkerProfileDraft
+from app.services.gemini_client import FALLBACK_GEMINI_MODEL, get_gemini_client
 
 logger = logging.getLogger(__name__)
 
 CORE_REVIEW_FIELDS = ["name", "primary_trade", "skills", "experience_years", "location"]
-FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 _DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
@@ -573,13 +573,9 @@ def _invoke_gemini_model(
     system_prompt: str,
     parts: List[object],
 ) -> _GeminiVoiceOutput:
-    from google import genai
     from google.genai import types
 
-    client = genai.Client(
-        api_key=settings.GEMINI_API_KEY.strip(),
-        http_options=types.HttpOptions(timeout=15_000),
-    )
+    client = get_gemini_client(settings.GEMINI_API_KEY.strip(), timeout_ms=15_000)
 
     response = client.models.generate_content(
         model=model_name,

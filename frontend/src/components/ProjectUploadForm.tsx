@@ -15,20 +15,13 @@ import {
 } from "lucide-react";
 import { StepIndicator } from "./ui/Primitives";
 import { ApiError, apiClient } from "../lib/api";
+import { COMMON_TRADES } from "../lib/constants";
 import { useLanguage } from "../lib/i18n";
 import type { ProjectOwnerResponse } from "../types/api";
 
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_FILES = 6;
 const MAX_BYTES = 8 * 1024 * 1024;
-const COMMON_TRADES = [
-  "electrician",
-  "plumber",
-  "painter",
-  "carpenter",
-  "mason",
-  "welder",
-];
 
 interface SelectedImageItem {
   id: string;

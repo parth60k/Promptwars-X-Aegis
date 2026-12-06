@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { SupportedLanguage } from "../types/api";
 
 export interface TranslationStrings {
@@ -10,8 +10,6 @@ export interface TranslationStrings {
     aiAssisted: string;
     clientConfirmed: string;
   };
-  phaseZeroTitle: string;
-  phaseZeroSubtitle: string;
   onboarding: {
     title: string;
     subtitle: string;
@@ -72,8 +70,6 @@ export interface TranslationStrings {
     portfolioTitle: string;
     noProjectsYet: string;
     addProjectCta: string;
-    phase3Note: string;
-    phase4Note: string;
   };
   portfolioForm: {
     heading: string;
@@ -225,9 +221,6 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
       aiAssisted: "AI-assisted details",
       clientConfirmed: "Client confirmed",
     },
-    phaseZeroTitle: "Foundation ready",
-    phaseZeroSubtitle:
-      "Core schema, typed API contracts, simulated demo fixtures, and frontend routing are online.",
     onboarding: {
       title: "Tell us about your work",
       subtitle:
@@ -295,10 +288,6 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
       portfolioTitle: "Work history",
       noProjectsYet: "No completed work added yet. Add photos of your finished jobs to build your portfolio.",
       addProjectCta: "Add completed work",
-      phase3Note:
-        "Requesting client confirmation links for submitted projects will be enabled in Phase 3.",
-      phase4Note:
-        "Public QR Hunar Card download and sharing will be enabled in Phase 4.",
     },
     portfolioForm: {
       heading: "Add completed work",
@@ -470,9 +459,6 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
       aiAssisted: "AI सहायता प्राप्त विवरण",
       clientConfirmed: "ग्राहक द्वारा पुष्ट",
     },
-    phaseZeroTitle: "बुनियादी ढांचा तैयार है",
-    phaseZeroSubtitle:
-      "डेटाबेस स्कीमा, API अनुबंध, सिम्युलेटेड डेमो डेटा और फ्रंटएंड रूट्स सक्रिय हैं।",
     onboarding: {
       title: "अपने काम के बारे में बताएं",
       subtitle:
@@ -539,10 +525,6 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
       portfolioTitle: "काम का इतिहास",
       noProjectsYet: "अभी कोई काम नहीं जोड़ा गया है। अपना पोर्टफोलियो बनाने के लिए पूरे काम की फोटो जोड़ें।",
       addProjectCta: "पूरा काम जोड़ें",
-      phase3Note:
-        "ग्राहक से काम की पुष्टि लिंक भेजना Phase 3 में शुरू होगा।",
-      phase4Note:
-        "पब्लिक QR हुनर कार्ड डाउनलोड और शेयर करना Phase 4 में शुरू होगा।",
     },
     portfolioForm: {
       heading: "पूरा किया गया काम जोड़ें",
@@ -712,9 +694,6 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
       aiAssisted: "AI सहाय्यित तपशील",
       clientConfirmed: "ग्राहकाने पुष्टी केलेले",
     },
-    phaseZeroTitle: "प्राथमिक पाया तयार आहे",
-    phaseZeroSubtitle:
-      "डेटाबेस स्कीमा, API कॉन्ट्रॅक्ट्स, सिम्युलेटेड डेमो डेटा आणि फ्रंटएंड रूट्स कार्यरत आहेत.",
     onboarding: {
       title: "तुमच्या कामाबद्दल सांगा",
       subtitle:
@@ -781,10 +760,6 @@ const TRANSLATIONS: Record<SupportedLanguage, TranslationStrings> = {
       portfolioTitle: "कामाचा इतिहास",
       noProjectsYet: "अजून कोणतेही काम जोडलेले नाही. पोर्टफोलिओ बनवण्यासाठी पूर्ण केलेल्या कामाचे फोटो जोडा.",
       addProjectCta: "पूर्ण काम जोडा",
-      phase3Note:
-        "ग्राहकाकडून कामाची पुष्टी लिंक पाठवणे Phase 3 मध्ये उपलब्ध होईल.",
-      phase4Note:
-        "पब्लिक QR हुनर कार्ड डाउनलोड आणि शेअर करणे Phase 4 मध्ये उपलब्ध होईल.",
     },
     portfolioForm: {
       heading: "पूर्ण केलेले काम जोडा",
@@ -957,14 +932,17 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState<SupportedLanguage>("en");
 
+  const value = useMemo<LanguageContextValue>(
+    () => ({
+      language,
+      setLanguage,
+      t: TRANSLATIONS[language],
+    }),
+    [language]
+  );
+
   return (
-    <LanguageContext.Provider
-      value={{
-        language,
-        setLanguage,
-        t: TRANSLATIONS[language],
-      }}
-    >
+    <LanguageContext.Provider value={value}>
       {children}
     </LanguageContext.Provider>
   );

@@ -2,12 +2,12 @@ import logging
 import re
 from typing import Dict, List, Optional, Tuple
 
-from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.schemas import ParsedRequirement, UrgencyLevel
+from app.services.gemini_client import FALLBACK_GEMINI_MODEL, get_gemini_client
 
 logger = logging.getLogger(__name__)
 
@@ -600,10 +600,7 @@ def _enforce_query_grounding(
 
 def _call_gemini_parse(clean_query: str) -> _GeminiParsedQuery:
     """Invoke Gemini with strict JSON schema output for problem-first requirement parsing."""
-    client = genai.Client(
-        api_key=settings.GEMINI_API_KEY.strip(),
-        http_options=types.HttpOptions(timeout=12_000),
-    )
+    client = get_gemini_client(settings.GEMINI_API_KEY.strip(), timeout_ms=12_000)
 
     prompt = (
         "You help extract structured repair/work requirements for a local tradespeople matching platform (USTAAD).\n"
@@ -621,15 +618,36 @@ def _call_gemini_parse(clean_query: str) -> _GeminiParsedQuery:
         f"Customer request: {clean_query}"
     )
 
-    response = client.models.generate_content(
-        model=settings.GEMINI_REASONING_MODEL,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            temperature=0.0,
-            response_mime_type="application/json",
-            response_schema=_GeminiParsedQuery,
-        ),
+    gen_config = types.GenerateContentConfig(
+        temperature=0.0,
+        response_mime_type="application/json",
+        response_schema=_GeminiParsedQuery,
     )
+
+    configured_model = settings.GEMINI_REASONING_MODEL
+    try:
+        response = client.models.generate_content(
+            model=configured_model,
+            contents=prompt,
+            config=gen_config,
+        )
+    except Exception as exc:
+        err_text = str(exc)
+        if configured_model != FALLBACK_GEMINI_MODEL and (
+            "404" in err_text or "NOT_FOUND" in err_text
+        ):
+            logger.warning(
+                "Configured Gemini parse model '%s' returned NOT_FOUND; retrying with '%s'.",
+                configured_model,
+                FALLBACK_GEMINI_MODEL,
+            )
+            response = client.models.generate_content(
+                model=FALLBACK_GEMINI_MODEL,
+                contents=prompt,
+                config=gen_config,
+            )
+        else:
+            raise
 
     if not getattr(response, "text", None):
         raise ValueError("Gemini returned empty parsing output.")

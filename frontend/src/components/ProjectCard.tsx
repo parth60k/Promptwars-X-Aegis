@@ -1,17 +1,8 @@
 import { Calendar } from "lucide-react";
+import { resolveApiAssetUrl } from "../lib/api";
 import type { OwnerVerificationSummary, ProjectPublicResponse } from "../types/api";
 import { ProjectStatusBadge } from "./ProjectStatusBadge";
 import { VerificationRequestPanel } from "./VerificationRequestPanel";
-
-const API_ORIGIN = (
-  (typeof import.meta !== "undefined" && import.meta.env
-    ? import.meta.env.VITE_API_BASE_URL
-    : undefined) || "http://localhost:8000/api"
-).replace(/\/api\/?$/, "");
-
-function resolveImageUrl(path: string): string {
-  return path.startsWith("http") ? path : `${API_ORIGIN}${path}`;
-}
 
 interface ProjectCardProps {
   project: ProjectPublicResponse & { worker_context?: string | null };
@@ -31,8 +22,8 @@ export function ProjectCard({
   featured = false,
 }: ProjectCardProps) {
   const isConfirmed = project.status === "CLIENT_CONFIRMED";
-  const mainImage = project.image_paths[0] ? resolveImageUrl(project.image_paths[0]) : null;
-  const extraImages = project.image_paths.slice(1).map(resolveImageUrl);
+  const mainImage = project.image_paths[0] ? resolveApiAssetUrl(project.image_paths[0]) : null;
+  const extraImages = project.image_paths.slice(1).map(resolveApiAssetUrl);
 
   return (
     <article
@@ -116,7 +107,7 @@ export function ProjectCard({
                   Before
                 </div>
                 <img
-                  src={resolveImageUrl(project.before_image_path)}
+                  src={resolveApiAssetUrl(project.before_image_path)}
                   alt={`${project.title} before`}
                   className="h-28 w-full object-cover"
                   loading="lazy"
@@ -129,7 +120,7 @@ export function ProjectCard({
                   After
                 </div>
                 <img
-                  src={resolveImageUrl(project.after_image_path)}
+                  src={resolveApiAssetUrl(project.after_image_path)}
                   alt={`${project.title} after`}
                   className="h-28 w-full object-cover"
                   loading="lazy"

@@ -215,10 +215,11 @@ def _call_gemini_vision(
     trade_hint: Optional[str],
 ) -> _GeminiVisionOutput:
     """Call Gemini Vision via google-genai SDK with strict schema output."""
-    from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=settings.GEMINI_API_KEY.strip())
+    from app.services.gemini_client import FALLBACK_GEMINI_MODEL, get_gemini_client
+
+    client = get_gemini_client(settings.GEMINI_API_KEY.strip(), timeout_ms=15_000)
 
     system_prompt = (
         "You help Indian skilled tradespeople draft portfolio project metadata for USTAAD "
@@ -231,8 +232,8 @@ def _call_gemini_vision(
         "5. Use neutral phrasing like 'Worker-submitted photo showing...'.\n"
         "6. Set trade_tag to a concise lowercase trade (e.g. electrician, plumber, painter, "
         "carpenter, mason, welder) and list only relevant visible/stated work skills.\n"
-        "7. If the photo is blurry, unrelated to trade work, or ambiguous, set is_ambiguous=true "
-        "and keep title and description conservative."
+        "7. If the photo is blurry, blank, unrelated to trade work, or visually ambiguous, "
+        "set is_ambiguous=true even if text context was supplied."
     )
 
     prompt_lines = [
@@ -248,16 +249,37 @@ def _call_gemini_vision(
         "\n".join(prompt_lines),
     ]
 
-    response = client.models.generate_content(
-        model=settings.GEMINI_FAST_MODEL,
-        contents=contents,
-        config=types.GenerateContentConfig(
-            system_instruction=system_prompt,
-            response_mime_type="application/json",
-            response_schema=_GeminiVisionOutput,
-            temperature=0.1,
-        ),
+    gen_config = types.GenerateContentConfig(
+        system_instruction=system_prompt,
+        response_mime_type="application/json",
+        response_schema=_GeminiVisionOutput,
+        temperature=0.1,
     )
+
+    configured_model = settings.GEMINI_FAST_MODEL
+    try:
+        response = client.models.generate_content(
+            model=configured_model,
+            contents=contents,
+            config=gen_config,
+        )
+    except Exception as exc:
+        err_text = str(exc)
+        if configured_model != FALLBACK_GEMINI_MODEL and (
+            "404" in err_text or "NOT_FOUND" in err_text
+        ):
+            logger.warning(
+                "Configured Gemini Vision model '%s' returned NOT_FOUND; retrying with '%s'.",
+                configured_model,
+                FALLBACK_GEMINI_MODEL,
+            )
+            response = client.models.generate_content(
+                model=FALLBACK_GEMINI_MODEL,
+                contents=contents,
+                config=gen_config,
+            )
+        else:
+            raise
 
     if not response.text:
         raise ValueError("Gemini Vision returned an empty response.")

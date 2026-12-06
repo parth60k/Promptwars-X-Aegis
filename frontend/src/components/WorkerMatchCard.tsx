@@ -6,20 +6,11 @@ import {
   Phone,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { resolveApiAssetUrl } from "../lib/api";
 import { useLanguage } from "../lib/i18n";
 import { buildWhatsAppContactUrl } from "../lib/publicUrl";
 import type { WorkerMatchItem } from "../types/api";
 import { MatchReasonList } from "./MatchReasonList";
-
-const API_BASE_FOR_ASSETS = (
-  (typeof import.meta !== "undefined" && import.meta.env
-    ? import.meta.env.VITE_API_BASE_URL
-    : undefined) || "http://localhost:8000/api"
-).replace(/\/api\/?$/, "");
-
-function resolveAssetUrl(path: string): string {
-  return path.startsWith("http") ? path : `${API_BASE_FOR_ASSETS}${path}`;
-}
 
 interface WorkerMatchCardProps {
   match: WorkerMatchItem;
@@ -137,7 +128,7 @@ export function WorkerMatchCard({ match }: WorkerMatchCardProps) {
                 >
                   {proj.image_path && (
                     <img
-                      src={resolveAssetUrl(proj.image_path)}
+                      src={resolveApiAssetUrl(proj.image_path)}
                       alt={proj.title}
                       className="h-16 w-20 shrink-0 rounded-lg border border-border bg-subtle object-cover"
                       loading="lazy"

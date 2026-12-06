@@ -4,11 +4,13 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
+from starlette.concurrency import run_in_threadpool
 
 from app.database import get_db
 from app.dependencies import get_optional_bearer_token, get_required_bearer_token
 from app.models import PortfolioProject, ProjectStatus, Worker
+from app.routers._utils import clean_optional_text, dedupe_clean_skills, require_non_blank
 from app.schemas import (
     MetadataSuggestionResponse,
     ProjectOwnerResponse,
@@ -29,22 +31,6 @@ from app.services.verification import create_verification_link
 router = APIRouter(tags=["portfolio"])
 
 _MAX_PROJECT_IMAGES = 6
-
-
-def _require_non_blank(value: Optional[str], field_name: str, max_len: int) -> str:
-    if value is None or not value.strip():
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Field '{field_name}' cannot be empty.",
-        )
-    return value.strip()[:max_len]
-
-
-def _clean_optional_text(value: Optional[str], max_len: int = 1500) -> Optional[str]:
-    if value is None:
-        return None
-    stripped = value.strip()
-    return stripped[:max_len] if stripped else None
 
 
 def _parse_skills_field(raw_skills: Optional[List[str]]) -> List[str]:
@@ -70,15 +56,7 @@ def _parse_skills_field(raw_skills: Optional[List[str]]) -> List[str]:
             if part.strip():
                 tokens.append(part.strip())
 
-    cleaned: List[str] = []
-    seen = set()
-    for token in tokens:
-        key = token.lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        cleaned.append(token[:80])
-    return cleaned
+    return dedupe_clean_skills(tokens, max_len=80)
 
 
 def _generate_unique_public_project_id(db: Session) -> str:
@@ -124,10 +102,10 @@ async def create_project(
         )
     assert_worker_owner(worker, raw_token)
 
-    clean_title = _require_non_blank(title, "title", 200)
-    clean_trade = _require_non_blank(trade_tag, "trade_tag", 80).lower()
-    clean_description = _require_non_blank(description, "description", 1500)
-    clean_context = _clean_optional_text(worker_context, 1500)
+    clean_title = require_non_blank(title, "title", max_len=200)
+    clean_trade = require_non_blank(trade_tag, "trade_tag", max_len=80).lower()
+    clean_description = require_non_blank(description, "description", max_len=1500)
+    clean_context = clean_optional_text(worker_context, max_len=1500)
     clean_skills = _parse_skills_field(skills)
 
     if not images or len(images) > _MAX_PROJECT_IMAGES:
@@ -219,11 +197,17 @@ def list_worker_projects(
         )
     owner_ok = is_worker_owner(worker, optional_token)
 
-    projects = db.scalars(
+    stmt = (
         select(PortfolioProject)
         .where(PortfolioProject.worker_id == worker.id)
         .order_by(PortfolioProject.submitted_at.desc(), PortfolioProject.id.desc())
-    ).all()
+    )
+    if owner_ok:
+        stmt = stmt.options(
+            selectinload(PortfolioProject.verification_request),
+            selectinload(PortfolioProject.verification_events),
+        )
+    projects = db.scalars(stmt).all()
     return [
         ProjectOwnerResponse.from_project(project, is_owner=owner_ok)
         for project in projects
@@ -241,7 +225,8 @@ async def suggest_metadata_from_upload(
 ) -> MetadataSuggestionResponse:
     """Suggest editable project metadata from an uploaded photo before saving."""
     image_bytes, detected_mime, _ext = await validate_upload_image(image)
-    return suggest_project_metadata_from_bytes(
+    return await run_in_threadpool(
+        suggest_project_metadata_from_bytes,
         image_bytes=image_bytes,
         mime_type=detected_mime,
         worker_context=worker_context,

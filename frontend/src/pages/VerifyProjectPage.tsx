@@ -11,18 +11,12 @@ import {
   XCircle,
 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import { ApiError, apiClient } from "../lib/api";
+import { ApiError, apiClient, resolveApiAssetUrl } from "../lib/api";
 import { useLanguage } from "../lib/i18n";
 import type {
   VerificationContextResponse,
   VerificationDecisionResponse,
 } from "../types/api";
-
-const API_ORIGIN = (
-  (typeof import.meta !== "undefined" && import.meta.env
-    ? import.meta.env.VITE_API_BASE_URL
-    : undefined) || "http://localhost:8000/api"
-).replace(/\/api\/?$/, "");
 
 type LoadState =
   | { kind: "loading" }
@@ -141,9 +135,7 @@ export function VerifyProjectPage() {
 
   const { context } = state;
   const firstImage = context.image_paths[0]
-    ? context.image_paths[0].startsWith("http")
-      ? context.image_paths[0]
-      : `${API_ORIGIN}${context.image_paths[0]}`
+    ? resolveApiAssetUrl(context.image_paths[0])
     : null;
 
   return (

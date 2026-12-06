@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.models import Worker
@@ -25,7 +25,11 @@ def get_public_worker(
 ) -> WorkerPublicResponse:
     """Return strictly allowlisted public worker profile and projects without auth."""
     normalized_id = public_id.strip().upper()
-    worker = db.scalar(select(Worker).where(Worker.public_id == normalized_id))
+    worker = db.scalar(
+        select(Worker)
+        .options(selectinload(Worker.projects))
+        .where(Worker.public_id == normalized_id)
+    )
     if worker is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
